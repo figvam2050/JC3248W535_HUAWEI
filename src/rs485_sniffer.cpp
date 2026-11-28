@@ -226,38 +226,47 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
 }
 
 void RS485Sniffer::update(BatteryPack* packs, SemaphoreHandle_t mutex) {
-    if (demoMode) {
-        updateDemo(packs, mutex);
-        return;
-    }
+    static uint32_t lastRealFrameMs = 0;
 
-    if (!_port) return;
-
-    while (_port->available()) {
-        uint8_t b = _port->read();
-        if (_rxLen < sizeof(_rxBuf)) {
-            _rxBuf[_rxLen++] = b;
-        } else {
-            _rxLen = 0; // Buffer overflow protection
+    if (_port) {
+        while (_port->available()) {
+            uint8_t b = _port->read();
+            if (_rxLen < sizeof(_rxBuf)) {
+                _rxBuf[_rxLen++] = b;
+            } else {
+                _rxLen = 0; // Buffer overflow protection
+            }
         }
-    }
 
-    // Process frame if complete
-    if (_rxLen >= 5) {
-        size_t i = 0;
-        while (i + 4 < _rxLen) {
-            uint8_t addr = _rxBuf[i];
-            uint8_t fc = _rxBuf[i + 1];
-            uint8_t byteCount = _rxBuf[i + 2];
+        // Process frame if complete
+        if (_rxLen >= 5) {
+            size_t i = 0;
+            while (i + 4 < _rxLen) {
+                uint8_t addr = _rxBuf[i];
+                uint8_t fc = _rxBuf[i + 1];
+                uint8_t byteCount = _rxBuf[i + 2];
 
-            // Validate Modbus FC03 and valid battery address (Huawei 0xD6..0xDD / 0xE0..0xE7 or standard 1..16)
-            // Minimum Modbus response is 1 register = 2 bytes, max 125 registers = 250 bytes
-            if (fc == 0x03 && isValidBmsAddr(addr) && byteCount >= 2 && byteCount <= 125 && (byteCount % 2 == 0)) {
-                size_t frameLen = byteCount + 5;
-                if (i + frameLen <= _rxLen) {
-                    parseFrame(&_rxBuf[i], frameLen, packs, mutex);
-                    i += frameLen;
-                    continue;
+                // Validate Modbus FC03 and valid battery address (Huawei 0xD6..0xDD / 0xE0..0xE7 or standard 1..16)
+                // Minimum Modbus response is 1 register = 2 bytes, max 125 registers = 250 bytes
+                if (fc == 0x03 && isValidBmsAddr(addr) && byteCount >= 2 && byteCount <= 125 && (byteCount % 2 == 0)) {
+                    size_t frameLen = byteCount + 5;
+                    if (i + frameLen <= _rxLen) {
+                        bool wasDemo = demoMode;
+                        parseFrame(&_rxBuf[i], frameLen, packs, mutex);
+                        if (!demoMode) {
+                            lastRealFrameMs = millis();
+                            if (wasDemo) {
+                                // Clear any stale demo data on remaining packs
+                                if (xSemaphoreTake(mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+                                    for (int p = 0; p < MAX_BATTERIES; p++) {
+                                        if (packs[p].lastSeenMs == 0) packs[p].isOnline = false;
+                                    }
+                                    xSemaphoreGive(mutex);
+                                }
+                            }
+                        }
+                        i += frameLen;
+                        continue;
                 } else {
                     break; // Frame is still receiving
                 }
@@ -280,6 +289,16 @@ void RS485Sniffer::update(BatteryPack* packs, SemaphoreHandle_t mutex) {
             }
         }
         xSemaphoreGive(mutex);
+    }
+    }
+
+    // Auto-switch back to demo mode if no real RS485 traffic for 10 seconds
+    if (!demoMode && lastRealFrameMs > 0 && (millis() - lastRealFrameMs > 10000)) {
+        demoMode = true;
+    }
+
+    if (demoMode) {
+        updateDemo(packs, mutex);
     }
 }
 
