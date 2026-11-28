@@ -71,7 +71,10 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
         snprintf(kMod, sizeof(kMod), "p%d_mod", packIdx);
         snprintf(kSer, sizeof(kSer), "p%d_ser", packIdx);
         if (packs[packIdx].model.length() == 0) packs[packIdx].model = prefs.getString(kMod, "");
-        if (packs[packIdx].serial.length() == 0) packs[packIdx].serial = prefs.getString(kSer, "");
+        if (packs[packIdx].serial.length() == 0) {
+            String cachedSer = prefs.getString(kSer, "");
+            if (cachedSer.length() >= 8) packs[packIdx].serial = cachedSer;
+        }
         prefs.end();
     }
 
@@ -132,9 +135,10 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
             }
             else if (byteCount == 18) {
                 // HW_Q_ALARM: 0x0042 x 9 registers
-                // [0..1]: 0x0042..0x0043 Discharge Times (episodes, not full cycles)
+                // [0..1]: 0x0042..0x0043 Discharge Times
                 // [2..3]: 0x0044..0x0045 ah
                 // [4..8]: 0x0046..0x004A alarm[0..4]
+                pack.cycles = ((uint32_t)regs[0] << 16) | regs[1];
                 uint32_t ahRaw = ((uint32_t)regs[2] << 16) | regs[3];
                 if (ahRaw > 1000) ahRaw /= 100;
                 pack.capacityRemaining = (ahRaw > 0) ? (uint16_t)ahRaw : (uint16_t)pack.soc;
@@ -202,12 +206,14 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 int len = 0;
                 for (int i = 0; i < 20; i++) {
                     char ch = (char)data[i];
-                    if (ch >= 0x20 && ch <= 0x7E) tmp[len++] = ch;
+                    if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '-' || ch == '_') {
+                        tmp[len++] = ch;
+                    }
                 }
                 tmp[len] = '\0';
                 String s(tmp);
                 s.trim();
-                if (s.length() > 0 && s != pack.serial) {
+                if (s.length() >= 8 && s != pack.serial) {
                     pack.serial = s;
                     Preferences prefs;
                     prefs.begin("bms_info", false);
