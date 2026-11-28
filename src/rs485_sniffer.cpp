@@ -131,11 +131,10 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 pack.cellDiff = (pack.cellMax > pack.cellMin) ? (pack.cellMax - pack.cellMin) : 0;
             }
             else if (byteCount == 18) {
-                // HW_Q_ALARM (new): 0x0042 x 9 registers
-                // [0..1]: 0x0042..0x0043 cycles (U32 BE)
+                // HW_Q_ALARM: 0x0042 x 9 registers
+                // [0..1]: 0x0042..0x0043 Discharge Times (episodes, not full cycles)
                 // [2..3]: 0x0044..0x0045 ah
                 // [4..8]: 0x0046..0x004A alarm[0..4]
-                pack.cycles = ((uint32_t)regs[0] << 16) | regs[1];
                 uint32_t ahRaw = ((uint32_t)regs[2] << 16) | regs[3];
                 if (ahRaw > 1000) ahRaw /= 100;
                 pack.capacityRemaining = (ahRaw > 0) ? (uint16_t)ahRaw : (uint16_t)pack.soc;
@@ -219,12 +218,8 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 }
             }
             else if (byteCount == 2) {
-                // HW_Q_STATE: 0x000A x 1 (0: Charge, 1: Discharge, 2: Full, 3: Standby/Free)
-                uint16_t st = regs[0];
-                if (st == 0) pack.statusName = "Charging";
-                else if (st == 1) pack.statusName = "Discharging";
-                else if (st == 2) pack.statusName = "Full";
-                else if (st == 3) pack.statusName = "Standby";
+                // HW_Q_CYCLES: 0x7D6B x 1 Accumulated Cycle Times
+                pack.cycles = regs[0];
             }
             else if (byteCount == 4) {
                 // Cycles (0x0042..0x0043)
