@@ -2454,7 +2454,14 @@ static void update_ui() {
     snprintf(buf, sizeof(buf), "%.2f kW", fabsf(totalPwrKw));
     lv_label_set_text(lbl_power_kw, buf);
 
-    snprintf(buf, sizeof(buf), "%.2f V", avgVolt);
+    float dispVolt = avgVolt;
+    for (int i = 0; i < MAX_BATTERIES; i++) {
+        if (local_packs[i].isOnline && local_packs[i].busVoltage > 10.0f) {
+            dispVolt = local_packs[i].busVoltage;
+            break;
+        }
+    }
+    snprintf(buf, sizeof(buf), "%.2f V", dispVolt);
     lv_label_set_text(lbl_voltage_val, buf);
 
     snprintf(buf, sizeof(buf), "%+.1f A", iSum);

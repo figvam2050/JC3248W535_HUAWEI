@@ -11,6 +11,7 @@ struct BatteryPack {
     uint32_t lastSeenMs = 0;
     
     float voltage = 0.0f;          // Pack voltage (V)
+    float busVoltage = 0.0f;       // Inverter/Bus voltage (V, Huawei reg 0x0000)
     float current = 0.0f;          // Pack current (+ Charge, - Discharge)
     uint16_t cells[CELLS_PER_BATTERY] = {0}; // Cell voltages in mV
     uint16_t cellMin = 0;          // Min cell mV

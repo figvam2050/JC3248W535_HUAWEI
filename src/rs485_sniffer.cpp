@@ -90,6 +90,7 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 // 4: SOH (%)
                 // 5: T max (°C)
                 // 6: T min (°C)
+                pack.busVoltage = regs[0] * 0.01f;
                 pack.voltage = regs[1] * 0.01f;
                 pack.current = (int16_t)regs[2] * 0.01f;
                 pack.soc = (uint8_t)regs[3];
