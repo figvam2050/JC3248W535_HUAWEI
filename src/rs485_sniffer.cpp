@@ -138,6 +138,32 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                     pack.statusName = "Shutdown";
                 }
             }
+            else if (byteCount == 24) {
+                // HW_Q_MODEL: 0x0332 x 12 registers (24 bytes ASCII)
+                char tmp[25];
+                int len = 0;
+                for (int i = 0; i < 24; i++) {
+                    char ch = (char)data[i];
+                    if (ch >= 0x20 && ch <= 0x7E) tmp[len++] = ch;
+                }
+                tmp[len] = '\0';
+                String s(tmp);
+                s.trim();
+                if (s.length() > 0) pack.model = s;
+            }
+            else if (byteCount == 20) {
+                // HW_Q_SERIAL: 0x0340 x 10 registers (20 bytes ASCII)
+                char tmp[21];
+                int len = 0;
+                for (int i = 0; i < 20; i++) {
+                    char ch = (char)data[i];
+                    if (ch >= 0x20 && ch <= 0x7E) tmp[len++] = ch;
+                }
+                tmp[len] = '\0';
+                String s(tmp);
+                s.trim();
+                if (s.length() > 0) pack.serial = s;
+            }
             else if (byteCount == 2) {
                 // HW_Q_STATE: 0x000A x 1 (0: Charge, 1: Discharge, 2: Full, 3: Standby/Free)
                 uint16_t st = regs[0];

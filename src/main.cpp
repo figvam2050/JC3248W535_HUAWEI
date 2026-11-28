@@ -1368,8 +1368,8 @@ static void open_battery_info_cb(lv_event_t *e) {
             xSemaphoreGive(dataMutex);
         }
         char buf[256];
-        const char *mfr = p.isHuawei ? "Huawei ESM-48100B1" : "Generic 15S LFP";
-        const char *ser = p.isHuawei ? "HW-ESM-48100" : "N/A";
+        const char *mfr = (p.model.length() > 0) ? p.model.c_str() : (p.isHuawei ? "Huawei ESM-48100B1" : "Generic 15S LFP");
+        const char *ser = (p.serial.length() > 0) ? p.serial.c_str() : (p.isHuawei ? "HW-ESM-48100" : "N/A");
         snprintf(buf, sizeof(buf),
                  "PACK #%d  [%s]\n"
                  "Model: %s\n"
