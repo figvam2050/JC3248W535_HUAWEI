@@ -116,6 +116,27 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 pack.cellMax = maxMv;
                 pack.cellDiff = (pack.cellMax > pack.cellMin) ? (pack.cellMax - pack.cellMin) : 0;
             }
+            else if (byteCount == 18) {
+                // HW_Q_ALARM (new): 0x0042 x 9 registers
+                // [0..1]: 0x0042..0x0043 cycles (U32 BE)
+                // [2..3]: 0x0044..0x0045 ah
+                // [4..8]: 0x0046..0x004A alarm[0..4]
+                pack.cycles = ((uint32_t)regs[0] << 16) | regs[1];
+                for (int i = 0; i < 5; i++) {
+                    pack.huaweiAlarm[i] = regs[4 + i];
+                }
+                pack.errorRaw = regs[4];       // sysf
+                pack.protectionRaw = regs[6];  // prot
+                pack.warningRaw = regs[7];     // warn
+                pack.statusRaw = regs[8];      // modst
+
+                uint16_t modst = regs[8];
+                if (regs[6] != 0 || (regs[4] & 0x7E)) {
+                    pack.statusName = "Protect";
+                } else if (modst & 0x0001) {
+                    pack.statusName = "Shutdown";
+                }
+            }
             else if (byteCount == 10) {
                 // HW_Q_ALARM: 0x0046 x 5 registers (0x0046..0x004A)
                 // [0]: 0x0046 sysf (system fault)

@@ -257,9 +257,9 @@ void WebGateway::setupRoutes() {
                     parsed["error_code"] = _packs[i].errorRaw;
                     parsed["balance"] = _packs[i].balanceMask;
                     parsed["cell_num"] = CELLS_PER_BATTERY;
-                    parsed["model"] = _packs[i].isHuawei ? "Huawei ESM-48100B1" : "Generic 15S LFP";
+                    parsed["model"] = (_packs[i].model.length() > 0) ? _packs[i].model : (_packs[i].isHuawei ? "Huawei ESM-48100B1" : "Generic 15S LFP");
                     parsed["fw_version"] = "v2.01";
-                    parsed["serial"] = _packs[i].isHuawei ? "HW-ESM-48100" : "VS-2024-LFP";
+                    parsed["serial"] = (_packs[i].serial.length() > 0) ? _packs[i].serial : (_packs[i].isHuawei ? "HW-ESM-48100" : "VS-2024-LFP");
                     parsed["cell_min"] = _packs[i].cellMin;
                     parsed["cell_max"] = _packs[i].cellMax;
                     parsed["cell_diff"] = _packs[i].cellDiff;
