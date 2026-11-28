@@ -138,7 +138,6 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 // [0..1]: 0x0042..0x0043 Discharge Times
                 // [2..3]: 0x0044..0x0045 ah
                 // [4..8]: 0x0046..0x004A alarm[0..4]
-                pack.cycles = ((uint32_t)regs[0] << 16) | regs[1];
                 uint32_t ahRaw = ((uint32_t)regs[2] << 16) | regs[3];
                 if (ahRaw > 1000) ahRaw /= 100;
                 pack.capacityRemaining = (ahRaw > 0) ? (uint16_t)ahRaw : (uint16_t)pack.soc;
