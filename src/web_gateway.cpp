@@ -313,10 +313,20 @@ void WebGateway::setupRoutes() {
         }
 
         // Summary
+        float busV = 0.0f;
+        if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+            for (int i = 0; i < MAX_BATTERIES; i++) {
+                if (_packs[i].isOnline && _packs[i].busVoltage > 10.0f) {
+                    busV = _packs[i].busVoltage;
+                    break;
+                }
+            }
+            xSemaphoreGive(_mutex);
+        }
         JsonObject sum = doc.createNestedObject("summary");
         sum["total_packs"] = 16;
         sum["online_packs"] = onlineCnt;
-        sum["avg_voltage"] = sumV;
+        sum["avg_voltage"] = (busV > 10.0f) ? busV : sumV;
         sum["total_current"] = round(sumI * 10.0f) / 10.0f;
         sum["total_power_kw"] = round((sumV * sumI / 1000.0f) * 100.0f) / 100.0f;
         sum["avg_soc"] = onlineCnt > 0 ? (int)(sumSoc / onlineCnt) : 0;
