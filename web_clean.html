@@ -2012,14 +2012,9 @@ async function tick() {
     }
 
     const lf = document.getElementById('logfiles');
-    if (lf) {
-      const files = d.log_files || {};
-      const keys = Object.keys(files).sort();
-      lf.innerHTML = keys.length ? keys.map(k => {
-        const f = files[k];
-        const state = f.on ? '<span class="pill ok">запис</span>' : '<span class="pill">стоп</span>';
-        return `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(f.path || '—')}</td><td>${f.rows || 0} · ${escapeHtml(f.last_ts || '—')}</td><td>${state}</td><td style="color:var(--dim);font-size:12px">A ${f.alarm_rows || 0} / W ${f.work_rows || 0}</td></tr>`;
-      }).join('') : '<tr><td>—</td><td>лог ще не створювався</td><td>—</td><td>—</td><td>—</td></tr>';
+    if (lf && (!window._lastSdFetch || Date.now() - window._lastSdFetch > 3000)) {
+      window._lastSdFetch = Date.now();
+      refreshSdLogs();
     }
 
     renderTabs();
@@ -2029,6 +2024,35 @@ async function tick() {
     c.textContent = 'NO SERVER';
     c.className = 'pill bad';
   }
+}
+
+async function refreshSdLogs() {
+  const lf = document.getElementById('logfiles');
+  if (!lf) return;
+  try {
+    const r = await fetch('/api/logs');
+    const j = await r.json();
+    const arr = j.files || [];
+    if (!j.card_available) {
+      lf.innerHTML = '<tr><td>—</td><td>SD-карта не знайдена</td><td>—</td><td>—</td><td>—</td></tr>';
+      return;
+    }
+    lf.innerHTML = arr.length ? arr.map(f => {
+      const kb = ((f.size || 0) / 1024).toFixed(1) + ' KB';
+      const fn = escapeHtml(f.name);
+      const enc = encodeURIComponent(f.name);
+      return `<tr><td>SD</td><td>${fn}</td><td>${kb}</td><td><a href="/download?file=${enc}" download style="color:#58a6ff;text-decoration:none;font-weight:600">⬇ Скачати</a></td><td><button onclick="deleteSdLog('${enc}')" style="background:#da3633;color:#fff;border:none;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px">🗑 Видалити</button></td></tr>`;
+    }).join('') : '<tr><td>—</td><td>лог ще не створювався</td><td>—</td><td>—</td><td>—</td></tr>';
+  } catch (e) {}
+}
+
+async function deleteSdLog(encName) {
+  if (!confirm('Видалити файл ' + decodeURIComponent(encName) + ' з SD-карти?')) return;
+  try {
+    await fetch('/api/logs/delete?file=' + encName, { method: 'DELETE' });
+    window._lastSdFetch = 0;
+    refreshSdLogs();
+  } catch (e) {}
 }
 
 async function toggleMode() {
