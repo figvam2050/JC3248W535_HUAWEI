@@ -2049,7 +2049,7 @@ async function refreshSdLogs() {
 async function deleteSdLog(encName) {
   if (!confirm('Видалити файл ' + decodeURIComponent(encName) + ' з SD-карти?')) return;
   try {
-    await fetch('/api/logs/delete?file=' + encName, { method: 'DELETE' });
+    await fetch('/delete_log?file=' + encName, { method: 'POST' });
     window._lastSdFetch = 0;
     refreshSdLogs();
   } catch (e) {}
