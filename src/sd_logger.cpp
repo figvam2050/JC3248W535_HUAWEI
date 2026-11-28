@@ -209,7 +209,7 @@ void SdLogger::update(const BatteryPack* packs, size_t count) {
 
     // 2. Individual Pack Logs
     for (size_t i = 0; i < count; i++) {
-        if (_packLogging[i] && packs[i].isOnline) {
+        if (_packLogging[i] && packs[i].isOnline && packs[i].cellMax > 0) {
             char path[32];
             snprintf(path, sizeof(path), "/pack_%02u_log.csv", (unsigned int)(i + 1));
             File f = SD_MMC.open(path, FILE_APPEND);
@@ -229,7 +229,7 @@ void SdLogger::update(const BatteryPack* packs, size_t count) {
                 );
 
                 for (int c = 0; c < CELLS_PER_BATTERY; c++) {
-                    f.printf(";%u", packs[i].cells[c]);
+                    f.printf("%c%u", (c == 0) ? ',' : ';', packs[i].cells[c]);
                 }
                 f.println();
                 f.close();
