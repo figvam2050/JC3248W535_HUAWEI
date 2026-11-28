@@ -1,4 +1,5 @@
 #include "rs485_sniffer.h"
+#include <Preferences.h>
 
 RS485Sniffer Sniffer;
 
@@ -61,6 +62,18 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
 
     // We have real RS485 traffic: disable demo mode!
     demoMode = false;
+
+    // Load cached model/serial from NVS once if still empty
+    if (packs[packIdx].serial.length() == 0 || packs[packIdx].model.length() == 0) {
+        Preferences prefs;
+        prefs.begin("bms_info", true);
+        char kMod[16], kSer[16];
+        snprintf(kMod, sizeof(kMod), "p%d_mod", packIdx);
+        snprintf(kSer, sizeof(kSer), "p%d_ser", packIdx);
+        if (packs[packIdx].model.length() == 0) packs[packIdx].model = prefs.getString(kMod, "");
+        if (packs[packIdx].serial.length() == 0) packs[packIdx].serial = prefs.getString(kSer, "");
+        prefs.end();
+    }
 
     // Parse registers
     size_t regCount = byteCount / 2;
@@ -174,7 +187,15 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 tmp[len] = '\0';
                 String s(tmp);
                 s.trim();
-                if (s.length() > 0) pack.model = s;
+                if (s.length() > 0 && s != pack.model) {
+                    pack.model = s;
+                    Preferences prefs;
+                    prefs.begin("bms_info", false);
+                    char key[16];
+                    snprintf(key, sizeof(key), "p%d_mod", packIdx);
+                    prefs.putString(key, s);
+                    prefs.end();
+                }
             }
             else if (byteCount == 20) {
                 // HW_Q_SERIAL: 0x0340 x 10 registers (20 bytes ASCII)
@@ -187,7 +208,15 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 tmp[len] = '\0';
                 String s(tmp);
                 s.trim();
-                if (s.length() > 0) pack.serial = s;
+                if (s.length() > 0 && s != pack.serial) {
+                    pack.serial = s;
+                    Preferences prefs;
+                    prefs.begin("bms_info", false);
+                    char key[16];
+                    snprintf(key, sizeof(key), "p%d_ser", packIdx);
+                    prefs.putString(key, s);
+                    prefs.end();
+                }
             }
             else if (byteCount == 2) {
                 // HW_Q_STATE: 0x000A x 1 (0: Charge, 1: Discharge, 2: Full, 3: Standby/Free)
