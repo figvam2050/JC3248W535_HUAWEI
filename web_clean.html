@@ -1627,9 +1627,11 @@ function parseAndAnalyzeCSV(filename, text) {
     tsIdx = header.indexOf('Date');
     if (tsIdx === -1) tsIdx = 0;
     addrIdx = header.indexOf('addr');
+    if (addrIdx === -1) addrIdx = header.indexOf('Pack');
     voltIdx = header.indexOf('Voltage_V');
     currIdx = header.indexOf('Current_A');
     balHexIdx = header.indexOf('Balance_Hex');
+    const cellsListIdx = header.indexOf('Cells_1_to_15');
     for (let c = 1; c <= 16; c++) {
       const idx = header.indexOf('Cell_' + c + '_V');
       if (idx !== -1) cellIndices.push(idx);
@@ -1672,11 +1674,17 @@ function parseAndAnalyzeCSV(filename, text) {
       if (isNaN(v)) v = 0;
       curr = parseFloat(parts[currIdx]);
       if (isNaN(curr)) curr = 0;
-      // В CSV ячейки записаны в Вольтах -> возвращаем к милливольтам
-      cells = cellIndices.map(idx => {
-        const val = parseFloat(parts[idx]);
-        return isNaN(val) ? 0 : Math.round(val * 1000);
-      });
+      if (cellIndices.length > 0) {
+        // В CSV ячейки записаны в Вольтах -> возвращаем к милливольтам
+        cells = cellIndices.map(idx => {
+          const val = parseFloat(parts[idx]);
+          return isNaN(val) ? 0 : Math.round(val * 1000);
+        });
+      } else if (typeof cellsListIdx !== 'undefined' && cellsListIdx !== -1) {
+        cells = (parts[cellsListIdx] || '').split(';').map(x => parseInt(x, 10) || 0);
+      } else {
+        cells = [];
+      }
       const bh = (parts[balHexIdx] || '').trim();
       balMask = (bh && bh.toLowerCase() !== 'none') ? (parseInt(bh, 16) || 0) : 0;
     } else {
