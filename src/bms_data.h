@@ -38,7 +38,7 @@ struct BatteryPack {
     bool isHuawei = false;         // True if Huawei ESM detected on RS485
     uint16_t huaweiAlarm[5] = {0}; // Raw Huawei alarms: 0x0046..0x004A
     String model = "";             // Huawei 0x0332 x 12 ASCII model (e.g. ESM-48100U2)
-    String serial = "";            // Huawei 0x0340 x 10 ASCII serial number
+    String serial = "";            // Huawei 0x0211 x 10 ASCII serial number
 };
 
 struct BankSummary {

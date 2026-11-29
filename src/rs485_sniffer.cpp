@@ -113,25 +113,31 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 pack.soh = (uint8_t)regs[4];
                 pack.tempMax = (int16_t)regs[5];
                 pack.tempAvg = ((int16_t)regs[5] + (int16_t)regs[6]) / 2;
-                pack.tempPcb = (int16_t)regs[5];
+                if (pack.tempPcb == 0) pack.tempPcb = (int16_t)regs[5];
 
                 if (pack.current > 0.5f) pack.statusName = "Charging";
                 else if (pack.current < -0.5f) pack.statusName = "Discharging";
                 else pack.statusName = "Standby";
             }
             else if (byteCount == 30) {
-                // HW_Q_CELL: 0x0022 x 15 registers (Cell voltages in mV)
-                uint16_t minMv = 5000, maxMv = 0;
+                // Distinguish 0x0022 x 15 (Cell voltages 1500..4500 mV) from 0x0012 x 15 (temps) or 0x0101 x 15
+                int validCells = 0;
                 for (int i = 0; i < CELLS_PER_BATTERY; i++) {
-                    pack.cells[i] = regs[i];
-                    if (pack.cells[i] > 1000 && pack.cells[i] < 4500) {
-                        if (pack.cells[i] < minMv) minMv = pack.cells[i];
-                        if (pack.cells[i] > maxMv) maxMv = pack.cells[i];
-                    }
+                    if (regs[i] >= 1500 && regs[i] <= 4500) validCells++;
                 }
-                pack.cellMin = (minMv == 5000) ? 0 : minMv;
-                pack.cellMax = maxMv;
-                pack.cellDiff = (pack.cellMax > pack.cellMin) ? (pack.cellMax - pack.cellMin) : 0;
+                if (validCells >= 12) {
+                    uint16_t minMv = 5000, maxMv = 0;
+                    for (int i = 0; i < CELLS_PER_BATTERY; i++) {
+                        pack.cells[i] = regs[i];
+                        if (pack.cells[i] > 1000 && pack.cells[i] < 4500) {
+                            if (pack.cells[i] < minMv) minMv = pack.cells[i];
+                            if (pack.cells[i] > maxMv) maxMv = pack.cells[i];
+                        }
+                    }
+                    pack.cellMin = (minMv == 5000) ? 0 : minMv;
+                    pack.cellMax = maxMv;
+                    pack.cellDiff = (pack.cellMax > pack.cellMin) ? (pack.cellMax - pack.cellMin) : 0;
+                }
             }
             else if (byteCount == 18) {
                 // HW_Q_ALARM: 0x0042 x 9 registers
@@ -200,7 +206,7 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 }
             }
             else if (byteCount == 20) {
-                // HW_Q_SERIAL: 0x0340 x 10 registers (20 bytes ASCII)
+                // HW_Q_SERIAL: 0x0211 x 10 registers (20 bytes ASCII)
                 char tmp[21];
                 int len = 0;
                 for (int i = 0; i < 20; i++) {
@@ -227,11 +233,9 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 pack.cycles = regs[0];
             }
             else if (byteCount == 4) {
-                // Cycles (0x0042..0x0043)
-                pack.cycles = ((uint32_t)regs[0] << 16) | regs[1];
-                uint32_t ahRaw = ((uint32_t)regs[2] << 16) | regs[3];
-                if (ahRaw > 1000) ahRaw /= 100;
-                pack.capacityRemaining = (ahRaw > 0) ? (uint16_t)ahRaw : (uint16_t)pack.soc;
+                // HW_Q_PCB_TEMP: 0x020B x 2 registers (U32 BE, °C)
+                uint32_t pcb = ((uint32_t)regs[0] << 16) | regs[1];
+                if (pcb <= 120) pack.tempPcb = (int16_t)pcb;
             }
         } else {
             // Standard generic Pylon/Seplos monolithic frame (regs contiguous)
