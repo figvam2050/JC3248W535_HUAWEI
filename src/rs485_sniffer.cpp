@@ -229,13 +229,22 @@ void RS485Sniffer::parseFrame(const uint8_t* frame, size_t len, BatteryPack* pac
                 }
             }
             else if (byteCount == 2) {
-                // HW_Q_CYCLES: 0x7D6B x 1 Accumulated Cycle Times
-                pack.cycles = regs[0];
+                // Single-register response (only treat 0x000E as module state)
+                if (_lastReqReg[packIdx] == 0x000E) {
+                    if (regs[0] == 0) pack.statusName = "Charging";
+                    else if (regs[0] == 1) pack.statusName = "Discharging";
+                    else if (regs[0] == 2) pack.statusName = "Full";
+                    else if (regs[0] == 4 || regs[0] == 3) pack.statusName = "Standby";
+                }
             }
             else if (byteCount == 4) {
-                // HW_Q_PCB_TEMP: 0x020B x 2 registers (U32 BE, °C)
-                uint32_t pcb = ((uint32_t)regs[0] << 16) | regs[1];
-                if (pcb <= 120) pack.tempPcb = (int16_t)pcb;
+                // Distinguish 0x7D6B (Accumulated Cycle Times, U32 BE) vs 0x020B (PCB Temp, U32 BE)
+                uint32_t val32 = ((uint32_t)regs[0] << 16) | regs[1];
+                if (_lastReqReg[packIdx] == 0x7D6B) {
+                    pack.cycles = val32;
+                } else if (_lastReqReg[packIdx] == 0x020B) {
+                    if (val32 <= 120) pack.tempPcb = (int16_t)val32;
+                }
             }
         } else {
             // Standard generic Pylon/Seplos monolithic frame (regs contiguous)
@@ -305,6 +314,23 @@ void RS485Sniffer::update(BatteryPack* packs, SemaphoreHandle_t mutex) {
             while (i + 4 < _rxLen) {
                 uint8_t addr = _rxBuf[i];
                 uint8_t fc = _rxBuf[i + 1];
+
+                // Track 8-byte FC03 master requests so 4-byte responses (0x020B vs 0x7D6B) are distinguished cleanly
+                if (fc == 0x03 && isValidBmsAddr(addr) && i + 8 <= _rxLen &&
+                    _rxBuf[i + 4] == 0 && _rxBuf[i + 5] >= 1 && _rxBuf[i + 5] <= 125) {
+                    uint16_t reqCrc = calculateCRC(&_rxBuf[i], 6);
+                    uint16_t rxCrc = (uint16_t)_rxBuf[i + 6] | ((uint16_t)_rxBuf[i + 7] << 8);
+                    if (reqCrc == rxCrc) {
+                        int pIdx = huaweiAddrToIndex(addr);
+                        if (pIdx >= 0 && pIdx < MAX_BATTERIES) {
+                            _lastReqReg[pIdx] = ((uint16_t)_rxBuf[i + 2] << 8) | _rxBuf[i + 3];
+                            _lastReqQty[pIdx] = _rxBuf[i + 5];
+                        }
+                        i += 8;
+                        continue;
+                    }
+                }
+
                 uint8_t byteCount = _rxBuf[i + 2];
 
                 // Validate Modbus FC03 and valid battery address (Huawei 0xD6..0xDD / 0xE0..0xE7 or standard 1..16)

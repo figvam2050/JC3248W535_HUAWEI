@@ -19,6 +19,8 @@ private:
     HardwareSerial* _port = nullptr;
     uint8_t _rxBuf[512];
     size_t _rxLen = 0;
+    uint16_t _lastReqReg[MAX_BATTERIES] = {0};
+    uint8_t _lastReqQty[MAX_BATTERIES] = {0};
     
     uint16_t calculateCRC(const uint8_t* buf, size_t len);
     void parseFrame(const uint8_t* frame, size_t len, BatteryPack* packs, SemaphoreHandle_t mutex);
